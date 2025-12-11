@@ -1,0 +1,142 @@
+--SQL Data Cleaning Case Study
+--complete SQL-based data cleaning and data quality assessment project across five related tables: Customers, Invoices, Payments, ransactions, and Staff Logs.
+
+--This project demonstrates the use of SQL for:
+
+--Null value identification and cleaning
+--Duplicate detection using window functions
+--Anomaly detection (amount outliers)
+--Business-ready cleaned dataset creation
+--Supporting Power BI reporting
+
+--Project Goals
+
+--Assess the health of transactional and customer data
+--Clean invalid, missing, and inconsistent values
+--Detect duplicate records that may distort financial reporting
+--Create a reusable “cleaned view” for BI dashboards
+
+ Tools Used
+
+SQL Server
+ Window Functions
+ CTEs
+ Aggregate Profiling
+ Data Quality Rules
+
+ Project Structure
+
+```
+scripts/
+01_null_analysis.sql
+02_null_cleaning.sql
+03_duplicate_detection.sql
+04_anomaly_detection.sql
+05_final_cleaned_view.sql
+
+results/
+null_summary.csv
+duplicates_summary.csv
+anomalies_summary.csv
+data_quality_report.md
+
+--1. Null Value Analysis
+
+--Profiled missing data across all tables using CASE statements to quantify missingness and identify critical issues.
+
+
+SELECT
+    SUM(CASE WHEN full_name IS NULL THEN 1 END) AS full_name_null,
+    SUM(CASE WHEN gender IS NULL THEN 1 END) AS gender_null
+FROM dbo.Customers;
+
+--2. Null Value Cleaning
+
+--Applied multiple remedial actions:
+
+ --Impute missing categorical values
+ --Replace numeric nulls with global averages
+-- Delete rows with no business value
+-- Standardize inconsistent labels
+
+
+--3. Duplicate Detection
+
+--Used ROW_NUMBER() to detect and isolate duplicated records.
+
+WITH cte AS (
+    SELECT *,
+           ROW_NUMBER() OVER(
+               PARTITION BY customer_id, full_name, registration_date
+               ORDER BY customer_id
+           ) AS rn
+    FROM dbo.Customers
+)
+SELECT *
+FROM cte
+WHERE rn > 1;
+
+--4. Anomaly Detection
+
+--Checked for transaction amount anomalies using:
+
+
+WITH x AS (
+    SELECT amount, AVG(amount) OVER() AS avg_amount
+    FROM dbo.Transactions
+)
+SELECT *
+FROM x
+WHERE amount > avg_amount * 3;
+
+
+--5. Final Cleaned View
+
+--Created one unified, cleaned auditing view:
+
+CREATE VIEW cleanedAudit AS
+WITH joins AS (
+    SELECT
+        A.customer_id,
+        A.full_name,
+        A.registration_date,
+        B.amount,
+        B.payment_type,
+        B.transaction_date,
+        ROW_NUMBER() OVER(
+            PARTITION BY A.customer_id, A.full_name, A.registration_date, B.amount,
+                         B.payment_type, B.transaction_date
+            ORDER BY A.customer_id
+        ) AS duplicatess
+    FROM dbo.Customers A
+    JOIN dbo.Transactions B
+        ON A.customer_id = B.customer_id
+)
+SELECT *
+FROM joins
+WHERE duplicatess = 1;
+
+
+Results Summary
+
+✔ Null values corrected across all core tables
+ ✔ Duplicates identified and removed
+ ✔ Transaction anomalies successfully isolated
+ ✔ Cleaned view deployed for BI reporting
+
+
+ Skills Demonstrated
+
+SQL Data Cleaning
+ Data Quality Assessment
+ Window Functions
+ Data Profiling
+ BI Data Preparation
+
+
+quesries writeen by 
+
+Uchechukwu Stanley
+Data Analyst — SQL | Power BI | Python| web scapper|AI
+
+
